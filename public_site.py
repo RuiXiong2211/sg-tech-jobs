@@ -1,4 +1,4 @@
-"""Builds the public site, SG Tech & Finance jobs: a static folder from this app's page and its current listings.
+"""Builds the public site, SG Tech Jobs: a static folder from this app's page and its current listings.
 
 Usage: uv run public_site.py [out dir, default site]. Serve the folder with any static host.
 
@@ -38,7 +38,7 @@ SWAPS = [  # (text in index.html, text on the public site)
      "Your shortlist, statuses and notes are saved in this browser only. No account needed."),
     ("Jobs are fetched at 9am and 9pm while the schedule is on, or any time with Fetch now.", "Jobs are refreshed twice a day."),
     ("<title>SG tech jobs</title>", "<title>SG Tech Jobs: Singapore tech and finance jobs</title>"),
-    ('stroke-width="2.5"/></svg>SG tech jobs</h1>', 'stroke-width="2.5"/></svg>SG Tech &amp; Finance jobs</h1>'),
+    ('stroke-width="2.5"/></svg>SG tech jobs</h1>', 'stroke-width="2.5"/></svg>SG Tech Jobs</h1>'),
     ("Can't reach the app. Start it again, then reload this page.", "Couldn't load the jobs. Check your connection, then reload this page."),
     ("No description saved for this job. Open the posting to read it.", "Read the full description on the employer's site."),
     ("The list is in manual_sites in config.json.", "Each link opens the site in a new tab."),
@@ -47,20 +47,37 @@ SWAPS = [  # (text in index.html, text on the public site)
 
 
 TITLE = "SG Tech Jobs: Singapore tech and finance jobs"
-SUMMARY = ("Tech and finance jobs in Singapore and remote, from employers' careers sites, MyCareersFuture, Hacker News and Levels.fyi, "
-           "with pay where it is listed. Free, no account.")
+SUMMARY = ("tech and finance jobs in Singapore, with pay where it is listed. From employers' careers sites, MyCareersFuture, "
+           "Hacker News and Levels.fyi. Free, no account.")
 LATEST_ON_PAGE = 50  # also written into the page itself, for search engines that don't wait for scripts
 # Pinned, with its hash, so the browser refuses the counter if the file is ever changed. https://www.goatcounter.com/help/countjs-versions
 COUNTER_SCRIPT = ('src="https://gc.zgo.at/count.v5.js" crossorigin="anonymous" '
                   'integrity="sha384-atnOLvQb9t+jTSipvd75X2yginT4PjVbqDdlJAmxMm+wYElFmeR6EmLP5bYeoRVQ"')
 # robots.txt is a request, not a lock: well-behaved bots follow it and scrapers can ignore it.
 WELCOME_BOTS = ("Googlebot", "Google-InspectionTool", "Bingbot", "DuckDuckBot", "Applebot", "LinkedInBot", "Twitterbot", "facebookexternalhit",
-                "TelegramBot", "Slackbot-LinkExpanding")
-ABOUT_STYLE = (".about { max-width:1280px; margin:0 auto; padding:0 20px 40px; color:var(--soft); font-size:13px; }\n"
-               ".about h2 { font-size:15px; color:var(--ink); } .about summary { cursor:pointer; }\n")
+                "TelegramBot", "WhatsApp", "Slackbot-LinkExpanding")
+ABOUT_STYLE = """.about { max-width:1400px; margin:0 auto; padding:32px 24px 56px; color:var(--soft); font-size:14px; border-top:1px solid var(--line); }
+.about h2 { font-size:18px; color:var(--ink); letter-spacing:-.01em; } .about h3 { font-size:14px; color:var(--ink); margin:22px 0 8px; } .about p { margin:6px 0 0; max-width:80ch; }
+.about nav { display:block; margin:0; padding:0; height:auto; scroll-margin-top:84px; } .about summary { cursor:pointer; margin-top:22px; }
+.about .pills, .popular ul { display:flex; flex-wrap:wrap; gap:8px; margin:0; padding:0; list-style:none; }
+.about .pills a, .popular a { display:inline-flex; align-items:center; min-height:34px; padding:0 13px; border:1px solid var(--line-strong); border-radius:999px; background:var(--panel); color:var(--ink);
+  font-size:13px; font-weight:500; text-decoration:none; white-space:nowrap; }
+.about .pills a:hover, .popular a:hover { border-color:var(--accent); color:var(--accent); }
+.popular { display:flex; align-items:center; gap:8px 14px; min-width:0; } .popular h2 { font-size:14px; white-space:nowrap; } .popular .see { border-color:transparent; background:none; color:var(--accent); font-weight:600; }
+main.wide .popular { display:none; }
+@media (max-width:900px) { .popular { display:block; } .popular h2 { margin-bottom:8px; } .popular ul { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; margin:0 -12px; padding:0 12px; } .popular a { min-height:40px; } .about { padding:24px 16px 48px; } }
+"""
+POPULAR = ("software-engineer-jobs-singapore", "ai-machine-learning-jobs-singapore", "cybersecurity-jobs-singapore", "accounting-jobs-singapore",
+           "govtech-jobs-singapore", "google-jobs-singapore")
+RESULTS = '<div class="results">\n'  # in index.html, where the popular searches go
+
+def summary(jobs: list[dict[str, Any]]) -> str:
+    """What search results show under the title, opening with the number of jobs in Singapore, rounded down to a hundred."""
+    count = sum(job["region"] == "singapore" for job in jobs) // 100 * 100
+    return f"{count:,}+ {SUMMARY}" if count else SUMMARY[0].upper() + SUMMARY[1:]
 
 
-def head_tags(profile: dict[str, Any]) -> str:
+def head_tags(profile: dict[str, Any], description: str) -> str:
     counter, site = profile.get("goatcounter"), str(profile.get("site_url", "")).rstrip("/")
     count_host = f" https://{counter}.goatcounter.com" if counter else ""
     script_host = " https://gc.zgo.at" if counter else ""
@@ -68,11 +85,11 @@ def head_tags(profile: dict[str, Any]) -> str:
     policy = (f"default-src 'self'; script-src 'self' 'unsafe-inline'{script_host}; style-src 'self' 'unsafe-inline'; "
               f"img-src 'self' data:{count_host}; connect-src 'self'{count_host}; object-src 'none'; base-uri 'none'; form-action 'self'")
     tags = [f'<meta http-equiv="Content-Security-Policy" content="{policy}">', '<meta name="referrer" content="strict-origin-when-cross-origin">',
-            f'<meta name="description" content="{html.escape(SUMMARY)}">', '<meta property="og:type" content="website">',
-            f'<meta property="og:title" content="{html.escape(TITLE)}">', f'<meta property="og:description" content="{html.escape(SUMMARY)}">',
-            '<meta name="twitter:card" content="summary">']
+            f'<meta name="description" content="{html.escape(description)}">', '<meta property="og:type" content="website">',
+            f'<meta property="og:title" content="{html.escape(TITLE)}">', f'<meta property="og:description" content="{html.escape(description)}">']
     if site:
-        tags += [f'<link rel="canonical" href="{html.escape(site)}/">', f'<meta property="og:url" content="{html.escape(site)}/">']
+        tags += [f'<link rel="canonical" href="{html.escape(site)}/">', f'<meta property="og:url" content="{html.escape(site)}/">',
+                 role_pages.social_image(site)]
     if site:  # the name Google shows above the page's title
         name = json.dumps({"@context": "https://schema.org", "@type": "WebSite", "name": "SG Tech Jobs", "url": site + "/"})
         tags.append('<script type="application/ld+json">' + name.replace("<", "\\u003c") + "</script>")
@@ -81,15 +98,27 @@ def head_tags(profile: dict[str, Any]) -> str:
     return "".join(tag + "\n" for tag in tags)
 
 
-def about(jobs: list[dict[str, Any]], pages: list[tuple[str, str]]) -> str:
+def page_links(pages: list[tuple[str, str]]) -> str:
+    return "".join(f'<li><a href="{folder}/">{html.escape(heading)}</a></li>' for folder, heading in pages)
+
+
+def popular(pages: list[tuple[str, str]]) -> str:
+    """A row of links above the job list, to the pages in POPULAR that were built."""
+    headings = dict(pages)
+    chosen = [(folder, headings[folder].removesuffix(" jobs")) for folder in POPULAR if folder in headings]
+    return (f'<div class="popular" role="navigation" aria-labelledby="popularTitle"><h2 id="popularTitle">Popular searches</h2>'
+            f'<ul>{page_links(chosen)}<li><a class="see" href="#browse">See all</a></li></ul></div>\n') if chosen else ""
+
+
+def about(jobs: list[dict[str, Any]], pages: list[tuple[str, str]], employers: list[tuple[str, str]]) -> str:
     """A short introduction and the latest jobs as plain HTML. Titles and companies come from other sites, so all of it is escaped."""
     listed = [job for job in jobs if job["region"] == "singapore" and job["url"].startswith(("https://", "http://"))]
     newest = sorted(listed, key=lambda job: job["posted"] or job["first_seen"], reverse=True)[:LATEST_ON_PAGE]
     items = "".join(f'<li><a href="{html.escape(job["url"])}" target="_blank" rel="noopener noreferrer">{html.escape(job["title"])}</a>'
                     f' at {html.escape(job["company"])}</li>' for job in newest)
-    links = " · ".join(f'<a href="{folder}/">{html.escape(heading)}</a>' for folder, heading in pages)
-    browse = f"<nav><p>Browse: {links}</p></nav>" if links else ""
-    return (f'<footer class="about"><h2>Singapore tech and finance jobs</h2><p>{html.escape(SUMMARY)}</p>{browse}'
+    groups = "".join(f'<h3>{label}</h3><ul class="pills">{page_links(group)}</ul>' for label, group in (("Jobs by type", pages), ("Jobs by employer", employers)) if group)
+    browse = f'<nav id="browse" aria-label="All job pages">{groups}</nav>'
+    return (f'<footer class="about"><h2>Singapore tech and finance jobs</h2><p>{html.escape(summary(jobs))}</p>{browse}'
             f'<details><summary>Latest {len(newest)} jobs</summary><ul>{items}</ul></details></footer>')
 
 
@@ -114,6 +143,20 @@ def preview(description: str) -> str:
     return text[:PREVIEW_LENGTH - 1].rsplit(" ", 1)[0].rstrip(" ,;:.") + "…"
 
 
+def without_shared_lines(jobs: list[dict[str, Any]], texts: dict[str, str]) -> dict[str, str]:
+    """Each description without the lines its company repeats under three or more job titles, such as an introduction to the company."""
+    titles: dict[tuple[str, str], set[str]] = {}
+    for job in jobs:
+        for line in texts.get(job["id"], "").splitlines():
+            titles.setdefault((job["company"], line.strip()), set()).add(job["title"])
+    own = {}
+    for job in jobs:
+        if text := texts.get(job["id"]):
+            kept = "\n".join(line for line in text.splitlines() if len(titles[job["company"], line.strip()]) < 3)
+            own[job["id"]] = kept if kept.strip() else text
+    return own
+
+
 def export() -> dict[str, Any]:
     listed = server.list_jobs()
     # The age cutoff again, without the app's exception for tracked jobs, so nothing hints at what the owner tracks.
@@ -123,6 +166,7 @@ def export() -> dict[str, Any]:
             and (job["posted"] or job["first_seen"]) >= cutoff]
     with db.connect() as connection:
         texts = {row["id"]: row["description"] for row in connection.execute("SELECT id, description FROM jobs WHERE description != ''")}
+    texts = without_shared_lines(jobs, texts)
     for job in jobs:
         if job["id"] in texts:
             job["preview"] = preview(texts[job["id"]])
@@ -132,7 +176,7 @@ def export() -> dict[str, Any]:
     return {"jobs": jobs, "runs": runs, "tracked": listed["tracked"], "pay_target": 3000, "logo_files": files, "manual_sites": listed["manual_sites"]}
 
 
-def page(jobs: list[dict[str, Any]] | None = None, pages: list[tuple[str, str]] | None = None) -> str:
+def page(jobs: list[dict[str, Any]] | None = None, pages: list[tuple[str, str]] | None = None, employers: list[tuple[str, str]] | None = None) -> str:
     text = (ROOT / "index.html").read_text(encoding="utf-8")
     shim = (ROOT / "public" / "shim.js").read_text(encoding="utf-8")
     text = text.replace("<script>", "<script>\n" + shim + "\n", 1).replace("</style>", "#fetch { display:none; }\n" + ABOUT_STYLE + "</style>", 1)
@@ -141,9 +185,12 @@ def page(jobs: list[dict[str, Any]] | None = None, pages: list[tuple[str, str]] 
             raise ValueError(f"index.html changed, update SWAPS: {old[:60]}")
         text = text.replace(old, new)
     profile = load_profile()  # your site's address and counter code are kept there, so this code doesn't name them
-    text = text.replace('<meta charset="utf-8">\n', '<meta charset="utf-8">\n' + head_tags(profile), 1)
+    text = text.replace('<meta charset="utf-8">\n', '<meta charset="utf-8">\n' + head_tags(profile, summary(jobs or [])), 1)
     text = ICON.sub('<link rel="icon" type="image/svg+xml" href="favicon.svg">', text, count=1)  # a file, which search results can show
-    text = text.replace("</main>", "</main>\n" + about(jobs or [], pages or []), 1)
+    if RESULTS not in text:
+        raise ValueError("index.html changed, update RESULTS")
+    text = text.replace(RESULTS, RESULTS + popular((pages or []) + (employers or [])), 1)
+    text = text.replace("</main>", "</main>\n" + about(jobs or [], pages or [], employers or []), 1)
     if counter := profile.get("goatcounter"):
         tag = f'<script data-goatcounter="https://{counter}.goatcounter.com/count" async {COUNTER_SCRIPT}></script>'
         text = text.replace("</body>", tag + "\n</body>", 1)
@@ -159,13 +206,15 @@ def build(out: Path) -> dict[str, Any]:
         shutil.copy(logos.LOGOS / file, out / "logos" / file)
     profile = load_profile()
     site = str(profile.get("site_url", "")).rstrip("/")
-    pages = role_pages.build(out, data["jobs"], site, str(profile.get("goatcounter") or ""), COUNTER_SCRIPT)
-    (out / "index.html").write_text(page(data["jobs"], pages), encoding="utf-8")
+    pages, employers = role_pages.build(out, data["jobs"], data["logo_files"], site, str(profile.get("goatcounter") or ""), COUNTER_SCRIPT)
+    (out / "index.html").write_text(page(data["jobs"], pages, employers), encoding="utf-8")
     if icon := ICON.search((ROOT / "index.html").read_text(encoding="utf-8")):
         (out / "favicon.svg").write_text(unquote(icon[1]).replace("<svg ", "<svg width='48' height='48' ", 1), encoding="utf-8")  # search results need a size
+    for name in ("social.png", "pages.css"):
+        shutil.copy(ROOT / "public" / name, out / name)
     (out / "robots.txt").write_text(robots(site), encoding="utf-8")
     if site:
-        (out / "sitemap.xml").write_text(sitemap(site, pages), encoding="utf-8")
+        (out / "sitemap.xml").write_text(sitemap(site, pages + employers), encoding="utf-8")
     return data
 
 

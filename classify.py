@@ -44,6 +44,7 @@ FINANCE = [
     ("general", re.compile(r"\bfinanc(e|ial) (manager|executive|officer|assistant|associate|specialist|lead|director|operations)\b|"
                            r"head of finance|\bcfo\b|chief financial officer|\b(vp|vice president|director),? (of )?finance\b|^finance\b", re.IGNORECASE)),
 ]
+EXCLUDED = re.compile(r"\b(?:excluding|excl\.?|without)\s+[\w&]+", re.IGNORECASE)  # "Accounting Manager (Excluding Tax)" is not a tax job
 LEVELS = [
     ("junior", re.compile(r"\b(intern(ship)?|new grad\w*|graduate|apprentice|trainee|junior|fresh)\b", re.IGNORECASE)),
     ("manager", re.compile(r"(?<!assistant )\b(manager|director|head|chief|cto|cfo)\b", re.IGNORECASE)),
@@ -68,6 +69,7 @@ SALARY_PATTERNS = [
 
 def role_of(title: str) -> str | None:
     """The tech or finance role group a job title belongs to, or None for anything else."""
+    title = EXCLUDED.sub("", title)
     if not NOT_TECH.search(title):
         role = next((name for name, pattern in ROLES if pattern.search(title)), None)
         if role:

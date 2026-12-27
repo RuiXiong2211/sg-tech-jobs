@@ -27,8 +27,10 @@ workday_paused: dict[str, float] = {}
 MAX_PAGES = 15
 MCF_LOGO_HOST = "https://static.mycareersfuture.gov.sg/"
 MCF_LOGOS: dict[str, str] = {}  # company -> logo the employer uploaded to MyCareersFuture, filled while fetching
-AGENCY = re.compile(r"recruit|search|randstad|michael page|personnel|manpower|staffing|talent|"
-                    r"robert walters|\bhays|jobster|jobline|scientec|persol|allegis|adecco", re.IGNORECASE)
+AGENCY = re.compile(r"recruit|(?<!re)search|randstad|michael page|personnel|manpower|staffing|talent|"
+                    r"robert walters|\bhays|jobster|jobline|scientec|persol|allegis|adecco|"
+                    r"\bhr (advisory|solutions|focus|sg)\b|human resource|wecruit|robert half|ambition group|morgan mckinley|edge partnership|"
+                    r"people profilers|beathchapman|kerry consulting|charterhouse|argyll scott|elliott moss|eps consultants|staff(king|hub|link)", re.IGNORECASE)
 
 
 def request(url: str, body: dict | None = None, limit: int = -1, retry_rate_limit: bool = True) -> bytes:

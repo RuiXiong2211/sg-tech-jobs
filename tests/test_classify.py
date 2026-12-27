@@ -14,6 +14,7 @@ FX = {"SGD": 1.0, "USD": 0.75}
     ("Accounts Payable Executive", "accounting"), ("Finance Manager", "general"), ("Tax Manager", "tax"), ("Credit Risk Analyst", "risk"),
     ("Vice President, Corporate Banking", "investment"), ("SAP FICO Consultant", "finsys"), ("Senior Software Engineer, Finance Systems", "software"),
     ("Financial Services Consultant", None), ("Quality Auditor", None),
+    ("ACCOUNTING MANAGER (EXCLUDING TAX)", "accounting"),
 ])
 def test_role(title, role):
     assert role_of(title) == role

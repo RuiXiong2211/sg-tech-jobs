@@ -98,7 +98,8 @@
     "^wise asia": "Wise", "coupang": "Coupang", "^agoda": "Agoda", "delivery hero|foodpanda": "Foodpanda (Delivery Hero)", "^carousell": "Carousell",
     "^shopback": "ShopBack", "^palantir": "Palantir", "^shopee": "Shopee", "^microsoft": "Microsoft", "^xendit": "Xendit", "^riot games": "Riot Games", "nvidia": "NVIDIA", "^paypal": "PayPal", "^okta": "Okta", "^applovin": "AppLovin",
     "^(ibm|hashicorp)\\b": "IBM (HashiCorp)", "^salesforce": "Salesforce", "^red hat": "Red Hat", "^hewlett packard enterprise": "HPE",
-    "^mastercard": "Mastercard", "^visa (worldwide|international)": "Visa", "^adobe": "Adobe", "^cisco": "Cisco", "^broadcom": "Broadcom", "^snap (inc|group)": "Snap", "^cloudera": "Cloudera", "^tencent": "Tencent"
+    "^mastercard": "Mastercard", "^visa (worldwide|international)": "Visa", "^adobe": "Adobe", "^cisco": "Cisco", "^broadcom": "Broadcom", "^snap (inc|group)": "Snap", "^cloudera": "Cloudera", "^tencent": "Tencent",
+    "^citi(bank|corp|group)?\\b": "Citi", "^kpmg": "KPMG", "^pricewaterhousecoopers": "PwC", "^ernst & young": "EY", "^deloitte": "Deloitte", "^bdo\\b": "BDO", "^capgemini": "Capgemini"
   },
   "blocked": []
 }

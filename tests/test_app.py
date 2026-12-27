@@ -274,7 +274,7 @@ def test_public_site_leaves_out_personal_jobs(call, tmp_path):
     assert {(found["status"], found["notes"]) for found in data["jobs"]} == {("new", "")}
     assert all("description" not in found for found in data["jobs"])
     written = (tmp_path / "site" / "index.html").read_text(encoding="utf-8")
-    assert "window.PUBLIC = true" in written and "SG Tech &amp; Finance jobs" in written and "Interview on Friday" not in (tmp_path / "site" / "jobs.json").read_text()
+    assert "window.PUBLIC = true" in written and "SG Tech Jobs</h1>" in written and "Interview on Friday" not in (tmp_path / "site" / "jobs.json").read_text()
 
 
 @pytest.mark.parametrize(("separate", "branch"), [(False, "gh-pages"), (True, "main")])
@@ -376,9 +376,70 @@ def test_public_site_has_a_page_for_each_kind_of_job_with_enough_openings(tmp_pa
 
     page = written("software-engineer-jobs-singapore/index.html")
     assert "<b>Bold" not in page and "&lt;b&gt;Bold" in page and "Engineer in Spain" not in page
-    assert "S$5,000 to S$7,000 a month" in page and "2 open roles from 1 employers" in page
+    assert "<b>S$5,000 to S$7,000</b>a month" in page and "2 open roles from 1 employers" in page
     assert '<link rel="canonical" href="https://example.github.io/software-engineer-jobs-singapore/">' in page
     assert not (tmp_path / "site" / "tax-jobs-singapore").exists()  # one opening is too few
     assert 'href="software-engineer-jobs-singapore/"' in written("index.html") and 'href="favicon.svg"' in written("index.html")
     assert "https://example.github.io/software-engineer-jobs-singapore/</loc>" in written("sitemap.xml")
     assert written("favicon.svg").startswith("<svg ")
+
+
+def test_public_site_has_a_page_for_each_large_employer_with_pay_by_level(tmp_path, monkeypatch):
+    monkeypatch.setattr(public_site, "load_profile", lambda: {"site_url": "https://example.github.io"})
+    monkeypatch.setattr(public_site.role_pages, "EMPLOYERS", ["Acme & Co", "Tiny"])
+    monkeypatch.setattr(public_site.role_pages, "MIN_EMPLOYER_JOBS", 4)
+    monkeypatch.setattr(public_site.role_pages, "MIN_PAID", 2)
+    mid, senior = {"salary_min": 5000, "salary_max": 7000}, {"salary_min": 9000, "salary_max": 11000, "level": "senior"}
+    listed = [job(1, **mid), job(2, **mid, description="<script>x</script> Build it"), job(3, **senior), job(4, **senior), job(5, level="lead")]
+    save("acme", [found | {"company": "Acme & Co"} for found in listed])
+    save("tiny", [job(1, source="tiny", company="Tiny")])
+    save("levels", [job(1, source="levels", company="Acme & Co", title="Estimated Engineer", salary_min=90000, salary_max=90000)])
+    public_site.build(tmp_path / "site")
+
+    def written(name):
+        return (tmp_path / "site" / name).read_text(encoding="utf-8")
+
+    page = written("acme-co-jobs-singapore/index.html")
+    assert "<h1>Acme &amp; Co jobs in Singapore</h1>" in page and "6 open tech and finance roles." in page and "not connected to Acme &amp; Co" in page
+    assert "Mid<small>2 of 3 state pay</small>" in page and "S$6,000<small>" in page and "<b>S$90,000</b>a month, Levels.fyi estimate" in page and "S$10,000<small>" in page
+    assert "Lead, staff, principal<small>0 of 1 state pay</small>" in page and "Too few state pay" in page
+    assert "<script>x" not in page and "&lt;script&gt;x&lt;/script&gt; Build it" in page
+    assert not (tmp_path / "site" / "tiny-jobs-singapore").exists()
+    assert 'href="acme-co-jobs-singapore/"' in written("index.html") and "/acme-co-jobs-singapore/</loc>" in written("sitemap.xml")
+    for name in ("index.html", "acme-co-jobs-singapore/index.html"):
+        assert '<meta property="og:image" content="https://example.github.io/social.png">' in written(name)
+    assert (tmp_path / "site" / "social.png").read_bytes().startswith(b"\x89PNG")
+
+
+def test_public_site_links_popular_searches_above_the_list(monkeypatch):
+    monkeypatch.setattr(public_site, "load_profile", dict)
+    page = public_site.page([], [("accounting-jobs-singapore", "Accounting jobs"), ("tax-jobs-singapore", "Tax jobs")])
+    row = page[page.index('<div class="popular"'):page.index('<section id="view"')]
+    assert '<a href="accounting-jobs-singapore/">Accounting</a>' in row and "tax-jobs" not in row and 'href="#browse"' in row and 'id="browse"' in page
+    assert '<div class="popular"' not in public_site.page()
+
+
+def test_previews_skip_what_a_company_repeats_on_every_job():
+    blurb = "Acme leads the world in everything.\nJoin us today!\n"
+    save("acme", [job(n, title=f"Engineer {n}", description=f"{blurb}You will build system {n}.") for n in range(3)] + [job(9, title="Clerk", description=blurb)])
+    shown = {item["id"]: item["preview"] for item in public_site.export()["jobs"]}
+    assert shown["acme:1"] == "You will build system 1."
+    assert shown["acme:9"].startswith("Acme leads")  # nothing else to show
+
+
+def test_public_site_leaves_out_previews_that_repeat_the_employer_blurb():
+    blurb = "Acme is the leading maker of everything, and has been since 1901, in Singapore. "
+    shown = public_site.role_pages.without_blurbs([{"preview": blurb + str(n)} for n in range(3)] + [{"preview": "Build the billing system."}, {}])
+    assert [job.get("preview") for job in shown] == ["", "", "", "Build the billing system.", None]
+
+
+def test_summary_opens_with_a_rounded_count():
+    assert public_site.summary([{"region": "singapore"}] * 250 + [{"region": "global"}] * 90).startswith("200+ tech and finance jobs in Singapore")
+    assert public_site.summary([]).startswith("Tech and finance jobs in Singapore")
+
+
+def test_agencies_are_told_from_research_bodies():
+    from sources import AGENCY
+
+    assert all(AGENCY.search(name) for name in ("Ethos Search Associates", "The Supreme HR Advisory", "Robert Half International"))
+    assert not any(AGENCY.search(name) for name in ("Agency for Science, Technology and Research", "GovTech", "Threads"))
