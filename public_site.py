@@ -31,6 +31,7 @@ PREVIEW_LENGTH = 320
 ROLE_HEADING = re.compile(r"^(?:about the (?:role|job|position|opportunity)|the role|the opportunity|role overview|job description|"
                           r"what you(?:['’]ll| will) (?:do|be doing)|(?:key |job )?responsibilities)[ \t]*[:?]?[ \t]*$", re.IGNORECASE | re.MULTILINE)
 SWAPS = [  # (text in index.html, text on the public site)
+    ('level: ["mid", "senior"], noAgency', "level: Object.keys(LABELS.level), noAgency"),  # visitors start on every level
     ('src: "/logo?company=" + encodeURIComponent(name)', 'src: "logos/" + data.logo_files[name]'),
     ("if (!data.gmail) nodes.push(gmailHelp());", "if (!data.gmail && !window.PUBLIC) nodes.push(gmailHelp());"),
     (("To apply, open Claude Code in this app's folder and say “prepare my shortlist”. You see every answer first, and nothing is submitted until you confirm. "
@@ -56,25 +57,32 @@ COUNTER_SCRIPT = ('src="https://gc.zgo.at/count.v5.js" crossorigin="anonymous" '
 # robots.txt is a request, not a lock: well-behaved bots follow it and scrapers can ignore it.
 WELCOME_BOTS = ("Googlebot", "Google-InspectionTool", "Bingbot", "DuckDuckBot", "Applebot", "LinkedInBot", "Twitterbot", "facebookexternalhit",
                 "TelegramBot", "WhatsApp", "Slackbot-LinkExpanding")
-ABOUT_STYLE = """.about { max-width:1400px; margin:0 auto; padding:32px 24px 56px; color:var(--soft); font-size:14px; border-top:1px solid var(--line); }
-.about h2 { font-size:18px; color:var(--ink); letter-spacing:-.01em; } .about h3 { font-size:14px; color:var(--ink); margin:22px 0 8px; } .about p { margin:6px 0 0; max-width:80ch; }
-.about nav { display:block; margin:0; padding:0; height:auto; scroll-margin-top:84px; } .about summary { cursor:pointer; margin-top:22px; }
-.about .pills, .popular ul { display:flex; flex-wrap:wrap; gap:8px; margin:0; padding:0; list-style:none; }
-.about .pills a, .popular a { display:inline-flex; align-items:center; min-height:34px; padding:0 13px; border:1px solid var(--line-strong); border-radius:999px; background:var(--panel); color:var(--ink);
-  font-size:13px; font-weight:500; text-decoration:none; white-space:nowrap; }
-.about .pills a:hover, .popular a:hover { border-color:var(--accent); color:var(--accent); }
-.popular { display:flex; align-items:center; gap:8px 14px; min-width:0; } .popular h2 { font-size:14px; white-space:nowrap; } .popular .see { border-color:transparent; background:none; color:var(--accent); font-weight:600; }
-main.wide .popular { display:none; }
-@media (max-width:900px) { .popular { display:block; } .popular h2 { margin-bottom:8px; } .popular ul { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; margin:0 -12px; padding:0 12px; } .popular a { min-height:40px; } .about { padding:24px 16px 48px; } }
+ABOUT_STYLE = """.headline { margin-bottom:14px; }
+.popular { display:flex; align-items:baseline; gap:18px; margin:8px 0 -4px; font-size:14px; } .popular h2 { color:var(--band-soft); font-size:14px; font-weight:400; letter-spacing:0; white-space:nowrap; }
+.popular ul { display:flex; flex-wrap:wrap; gap:0 18px; margin:0; padding:0; list-style:none; }
+.popular a { display:inline-flex; align-items:center; min-height:28px; font-weight:500; text-decoration-color:#ffffff59; text-underline-offset:4px; white-space:nowrap; } .popular a:hover { text-decoration-color:#fff; }
+.about { max-width:1208px; margin:0 auto; padding:0 24px 56px; color:var(--soft); font-size:14px; } .about::before { content:""; display:block; margin-bottom:32px; border-top:1px solid var(--line); }
+.about h2 { color:var(--ink); } .about h3 { margin:24px 0 10px; color:var(--ink); font-size:14px; } .about p { margin-top:6px; max-width:80ch; } .about nav { scroll-margin-top:8px; } .about summary { margin-top:24px; }
+.about li { margin-bottom:4px; overflow-wrap:anywhere; } .about .pills { display:flex; flex-wrap:wrap; gap:8px; margin:0; padding:0; list-style:none; } .about .pills li { margin:0; }
+.about .pills a { display:inline-flex; align-items:center; min-height:38px; padding:0 14px; border:1px solid var(--line); border-radius:999px; background:var(--panel); color:var(--ink); font-weight:500; text-decoration:none; }
+.about .pills a:hover { border-color:var(--accent); color:var(--accent); }
+@media (max-width:900px) { .headline { margin-bottom:12px; } .about { padding:0 16px 48px; } .about .pills a { min-height:40px; } .about summary { margin-top:14px; padding:10px 0; }
+  .popular { overflow-x:auto; scrollbar-width:none; margin:4px -16px -10px; padding:0 16px; } .popular h2 { position:absolute; clip-path:inset(50%); } .popular ul { flex-wrap:nowrap; } .popular a { min-height:40px; outline-offset:-2px; } }
 """
 POPULAR = ("software-engineer-jobs-singapore", "ai-machine-learning-jobs-singapore", "cybersecurity-jobs-singapore", "accounting-jobs-singapore",
            "govtech-jobs-singapore", "google-jobs-singapore")
-RESULTS = '<div class="results">\n'  # in index.html, where the popular searches go
+HEADLINE_SPOT, POPULAR_SPOT = "<!-- public: headline -->", "<!-- public: popular searches -->"  # in index.html, around the search box
+
+
+def counted(jobs: list[dict[str, Any]], text: str) -> str:
+    """The text, opening with the number of jobs in Singapore, rounded down to a hundred."""
+    count = sum(job["region"] == "singapore" for job in jobs) // 100 * 100
+    return f"{count:,}+ {text}" if count else text[0].upper() + text[1:]
+
 
 def summary(jobs: list[dict[str, Any]]) -> str:
-    """What search results show under the title, opening with the number of jobs in Singapore, rounded down to a hundred."""
-    count = sum(job["region"] == "singapore" for job in jobs) // 100 * 100
-    return f"{count:,}+ {SUMMARY}" if count else SUMMARY[0].upper() + SUMMARY[1:]
+    """What search results show under the title."""
+    return counted(jobs, SUMMARY)
 
 
 def head_tags(profile: dict[str, Any], description: str) -> str:
@@ -103,11 +111,11 @@ def page_links(pages: list[tuple[str, str]]) -> str:
 
 
 def popular(pages: list[tuple[str, str]]) -> str:
-    """A row of links above the job list, to the pages in POPULAR that were built."""
+    """A row of links under the search box, to the pages in POPULAR that were built."""
     headings = dict(pages)
     chosen = [(folder, headings[folder].removesuffix(" jobs")) for folder in POPULAR if folder in headings]
     return (f'<div class="popular" role="navigation" aria-labelledby="popularTitle"><h2 id="popularTitle">Popular searches</h2>'
-            f'<ul>{page_links(chosen)}<li><a class="see" href="#browse">See all</a></li></ul></div>\n') if chosen else ""
+            f'<ul>{page_links(chosen)}<li><a href="#browse">See all</a></li></ul></div>') if chosen else ""
 
 
 def about(jobs: list[dict[str, Any]], pages: list[tuple[str, str]], employers: list[tuple[str, str]]) -> str:
@@ -187,9 +195,11 @@ def page(jobs: list[dict[str, Any]] | None = None, pages: list[tuple[str, str]] 
     profile = load_profile()  # your site's address and counter code are kept there, so this code doesn't name them
     text = text.replace('<meta charset="utf-8">\n', '<meta charset="utf-8">\n' + head_tags(profile, summary(jobs or [])), 1)
     text = ICON.sub('<link rel="icon" type="image/svg+xml" href="favicon.svg">', text, count=1)  # a file, which search results can show
-    if RESULTS not in text:
-        raise ValueError("index.html changed, update RESULTS")
-    text = text.replace(RESULTS, RESULTS + popular((pages or []) + (employers or [])), 1)
+    headline = f'<p class="headline">{counted(jobs or [], "tech and finance jobs in Singapore")}</p>'
+    for spot, content in ((HEADLINE_SPOT, headline), (POPULAR_SPOT, popular((pages or []) + (employers or [])))):
+        if spot not in text:
+            raise ValueError(f"index.html changed, put back {spot}")
+        text = text.replace(spot, content, 1)
     text = text.replace("</main>", "</main>\n" + about(jobs or [], pages or [], employers or []), 1)
     if counter := profile.get("goatcounter"):
         tag = f'<script data-goatcounter="https://{counter}.goatcounter.com/count" async {COUNTER_SCRIPT}></script>'

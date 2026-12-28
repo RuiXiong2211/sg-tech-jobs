@@ -17,6 +17,7 @@ from fetch import PROGRESS, fetch_all
 from settings import ROOT, load_config, pay_target
 
 PORT = 8799
+LEVELS_PAY_FLOOR = 2000  # Levels.fyi lists a few jobs at under S$1,300 a month, which looks like a mistake, so pay below this isn't shown
 HOSTS = {f"127.0.0.1:{PORT}", f"localhost:{PORT}"}
 MAX_BODY = 100_000
 SINGAPORE = timezone(timedelta(hours=8))
@@ -56,6 +57,9 @@ def list_jobs() -> dict[str, Any]:
             "salary_from_mcf, closed, status, notes, first_seen, status_at FROM jobs WHERE duplicate=0 AND (closed=0 OR status NOT IN ('new', 'hidden')) "
             "AND (status NOT IN ('new', 'hidden') OR COALESCE(posted, first_seen) >= ?)", (cutoff,))
         jobs = [dict(row) for row in rows]
+        for job in jobs:
+            if job["source"] == "levels" and (job["salary_max"] or 0) < LEVELS_PAY_FLOOR:
+                job["salary_min"] = job["salary_max"] = None
         runs = [dict(row) for row in connection.execute("SELECT * FROM runs ORDER BY source")]
         mails = list_mails(connection)
     return {"jobs": jobs, "runs": runs, "fetching": fetching.locked(), "progress": dict(PROGRESS) if fetching.locked() else None, "tracked": tracked_companies(), "pay_target": pay_target(),

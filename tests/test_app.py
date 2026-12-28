@@ -12,6 +12,7 @@ import public_site
 import publish
 import schedule
 import seed
+import server
 import sources
 
 
@@ -261,6 +262,18 @@ def test_levels_runs_at_most_once_a_day():
     with db.connect() as connection:
         db.save_run(connection, "levels", 5, None)
     assert fetch.too_soon("levels", 20) and not fetch.too_soon("levels", 0)
+
+
+def test_very_low_levels_pay_is_not_shown():
+    save("levels", [job(1, source="levels", salary_min=866, salary_max=1083), job(2, source="levels", salary_min=5000, salary_max=7000)])
+    save("mcf", [job(1, source="mcf", company="Beta", salary_min=1000, salary_max=1500)])
+    pay = {found["id"]: (found["salary_min"], found["salary_max"]) for found in server.list_jobs()["jobs"]}
+    assert pay == {"levels:1": (None, None), "levels:2": (5000, 7000), "mcf:1": (1000, 1500)}
+
+
+def test_public_site_starts_on_every_level():
+    assert "level: Object.keys(LABELS.level), noAgency" in public_site.page()
+    assert 'level: ["mid", "senior"], noAgency' in (public_site.ROOT / "index.html").read_text(encoding="utf-8")
 
 
 def test_public_site_leaves_out_personal_jobs(call, tmp_path):
